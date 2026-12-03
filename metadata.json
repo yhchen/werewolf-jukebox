@@ -1,0 +1,6 @@
+{
+  "name": "黎洛X · 狼人殺點歌系統",
+  "description": "線下狼人殺遊戲《黎洛X》平板端點歌系統 UE 交互演示原型，支援檢視當前排隊、內置曲庫選歌、60 代幣扣款與充值提示及不可切歌依次連播。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

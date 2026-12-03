@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif-display: "Noto Serif TC", "Cinzel", Georgia, serif;
+  --font-sans-body: "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono-num: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-obsidian-950: #0D0F14;
+  --color-obsidian-900: #141720;
+  --color-obsidian-850: #1A1E29;
+  --color-obsidian-800: #222736;
+  --color-bronze-400: #E5A94C;
+  --color-bronze-300: #F0C475;
+  --color-bronze-200: #D4B886;
+  --color-crimson-500: #C94638;
+  --color-crimson-400: #E05A4B;
+  --color-emerald-500: #34B37A;
+  --color-parchment-100: #F3EFE6;
+  --color-parchment-300: #B8B2A6;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans-body);
+    background-color: #0D0F14;
+    color: #F3EFE6;
+  }
+}
+
+.font-display {
+  font-family: var(--font-serif-display);
+}
+
+.font-numeric {
+  font-family: var(--font-mono-num);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes eq-bar {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-vinyl-spin {
+  animation: vinyl-spin 18s linear infinite;
+}
+
+.animate-vinyl-paused {
+  animation-play-state: paused;
+}
+
+.animate-eq-1 {
+  animation: eq-bar 0.85s ease-in-out infinite;
+}
+.animate-eq-2 {
+  animation: eq-bar 0.65s ease-in-out 0.15s infinite;
+}
+.animate-eq-3 {
+  animation: eq-bar 0.95s ease-in-out 0.3s infinite;
+}
+.animate-eq-4 {
+  animation: eq-bar 0.72s ease-in-out 0.45s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-vinyl-spin,
+  .animate-eq-1,
+  .animate-eq-2,
+  .animate-eq-3,
+  .animate-eq-4 {
+    animation: none;
+  }
+}
+
+/* Custom subtle dark gothic scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(13, 15, 20, 0.4);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(212, 184, 134, 0.25);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(229, 169, 76, 0.45);
+}
