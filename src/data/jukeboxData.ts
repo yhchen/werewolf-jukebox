@@ -1,8 +1,9 @@
 export const SONG_COST = 60;
 export const INITIAL_TOKENS = 120;
 
-export const HERO_BG_IMAGE = `${import.meta.env.BASE_URL}assets/aistudio/4b81ab549a6772b1d21890eb7e927705_732248ce.png`;
-export const VINYL_COVER_IMAGE = `${import.meta.env.BASE_URL}src/assets/images/jukebox_wolf_vinyl_1796308335595.jpg`;
+const BASE_URL = import.meta.env?.BASE_URL ?? '/';
+export const HERO_BG_IMAGE = `${BASE_URL}assets/aistudio/4b81ab549a6772b1d21890eb7e927705_732248ce.png`;
+export const VINYL_COVER_IMAGE = `${BASE_URL}src/assets/images/jukebox_wolf_vinyl_1796308335595.jpg`;
 
 export type MusicCategory = 'all' | 'suspense' | 'tavern' | 'duel' | 'afterparty';
 
@@ -49,6 +50,22 @@ export interface RoomSeat {
   isEmpty?: boolean;
   avatarTone: string;
   initial: string;
+}
+
+export interface PlayerProfile {
+  seatNumber: number;
+  name: string;
+  avatarTone: string;
+  initial: string;
+  isHost: boolean;
+  isCurrentUser: boolean;
+  playerCode: string;
+  rankTitle: string;
+  totalGames: number;
+  winRate: number;
+  mvpCount: number;
+  favoriteRoles: string[];
+  bio: string;
 }
 
 export interface RechargePack {
@@ -406,6 +423,166 @@ export const CURRENT_PLAYER = {
   seatNumber: 3,
   name: '你已經出局',
 };
+
+interface PlayerProfileMeta {
+  playerCode: string;
+  rankTitle: string;
+  totalGames: number;
+  winRate: number;
+  mvpCount: number;
+  favoriteRoles: string[];
+  bio: string;
+}
+
+const PLAYER_PROFILE_META: Record<number, PlayerProfileMeta> = {
+  1: {
+    playerCode: 'LLX-0101',
+    rankTitle: '血月獵手 · IV階',
+    totalGames: 248,
+    winRate: 61,
+    mvpCount: 42,
+    favoriteRoles: ['獵人', '騎士', '狼王'],
+    bio: '一號位警上必起跳，開槍絕不手軟。',
+  },
+  3: {
+    playerCode: 'LLX-0103',
+    rankTitle: '銀鏡預言家 · V階',
+    totalGames: 312,
+    winRate: 64,
+    mvpCount: 58,
+    favoriteRoles: ['預言家', '守衛', '通靈師'],
+    bio: '首夜必驗悍跳狼，出局也要幫好人點歌提神。',
+  },
+  4: {
+    playerCode: 'LLX-0104',
+    rankTitle: '午夜藥劑師 · III階',
+    totalGames: 176,
+    winRate: 57,
+    mvpCount: 29,
+    favoriteRoles: ['女巫', '魔術師', '平民'],
+    bio: '首夜銀水看心情，毒藥專治發言劃水。',
+  },
+  5: {
+    playerCode: 'LLX-0105',
+    rankTitle: '暗影歌者 · IV階',
+    totalGames: 205,
+    winRate: 59,
+    mvpCount: 36,
+    favoriteRoles: ['白狼王', '攝夢人', '女巫'],
+    bio: '房間氣氛擔當，進局前先來一首血月鐘聲。',
+  },
+  6: {
+    playerCode: 'LLX-0106',
+    rankTitle: '高階邏輯師 · V階',
+    totalGames: 419,
+    winRate: 67,
+    mvpCount: 84,
+    favoriteRoles: ['預言家', '守墓人', '石像鬼'],
+    bio: '盤點每張票型與狀態，邏輯鏈從不中斷。',
+  },
+  7: {
+    playerCode: 'LLX-0107',
+    rankTitle: '黎洛房主 · 宗師',
+    totalGames: 534,
+    winRate: 69,
+    mvpCount: 112,
+    favoriteRoles: ['黑狼王', '狼美人', '機械狼'],
+    bio: '只喜歡玩狼人，歡迎來黎洛X夜夜開局。',
+  },
+  8: {
+    playerCode: 'LLX-0108',
+    rankTitle: '月下酒館常客 · III階',
+    totalGames: 142,
+    winRate: 55,
+    mvpCount: 21,
+    favoriteRoles: ['丘比特', '平民', '獵人'],
+    bio: '發言走心流，能聊進決賽圈就是勝利。',
+  },
+  9: {
+    playerCode: 'LLX-0109',
+    rankTitle: '微醺推理者 · IV階',
+    totalGames: 229,
+    winRate: 62,
+    mvpCount: 45,
+    favoriteRoles: ['女巫', '守衛', '狼王'],
+    bio: '語速溫和但刀口精準，別被表情騙了。',
+  },
+  10: {
+    playerCode: 'LLX-0110',
+    rankTitle: '特邀外援 · IV階',
+    totalGames: 188,
+    winRate: 60,
+    mvpCount: 33,
+    favoriteRoles: ['騎士', '獵魔人', '隱狼'],
+    bio: '臨時被拉來湊局，結果一把帶飛全場。',
+  },
+  11: {
+    playerCode: 'LLX-0111',
+    rankTitle: '靜默觀察者 · II階',
+    totalGames: 94,
+    winRate: 53,
+    mvpCount: 14,
+    favoriteRoles: ['平民', '守衛', '狼人'],
+    bio: '話不多但記性好，警徽流全都記在心裡。',
+  },
+  12: {
+    playerCode: 'LLX-0112',
+    rankTitle: '末置位歸票手 · III階',
+    totalGames: 163,
+    winRate: 58,
+    mvpCount: 27,
+    favoriteRoles: ['白癡', '獵人', '惡靈騎士'],
+    bio: '末置位一錘定音，最愛看反轉復盤。',
+  },
+};
+
+export const PLAYER_PROFILES: Record<number, PlayerProfile> = ROOM_SEATS.reduce<
+  Record<number, PlayerProfile>
+>((acc, seat) => {
+  if (seat.isEmpty) return acc;
+  const meta = PLAYER_PROFILE_META[seat.seatNumber];
+  acc[seat.seatNumber] = {
+    seatNumber: seat.seatNumber,
+    name: seat.name,
+    avatarTone: seat.avatarTone,
+    initial: seat.initial,
+    isHost: Boolean(seat.isHost),
+    isCurrentUser: Boolean(seat.isCurrentUser),
+    playerCode: meta?.playerCode ?? `LLX-${String(seat.seatNumber).padStart(4, '0')}`,
+    rankTitle: meta?.rankTitle ?? '黎洛玩家 · I階',
+    totalGames: meta?.totalGames ?? 60,
+    winRate: meta?.winRate ?? 52,
+    mvpCount: meta?.mvpCount ?? 8,
+    favoriteRoles: meta?.favoriteRoles ?? ['平民', '預言家'],
+    bio: meta?.bio ?? '正在黎洛X房間參與狼人殺對局。',
+  };
+  return acc;
+}, {});
+
+export function getPlayerProfileBySeat(
+  seatNumber: number,
+  fallbackName?: string
+): PlayerProfile {
+  const existing = PLAYER_PROFILES[seatNumber];
+  if (existing) return existing;
+
+  const safeName = fallbackName?.trim() || `${seatNumber}號玩家`;
+  return {
+    seatNumber,
+    name: safeName,
+    avatarTone: '#334155',
+    initial: Array.from(safeName)[0] ?? String(seatNumber),
+    isHost: false,
+    isCurrentUser: false,
+    playerCode: `LLX-${String(seatNumber).padStart(4, '0')}`,
+    rankTitle: '黎洛訪客',
+    totalGames: 36,
+    winRate: 50,
+    mvpCount: 4,
+    favoriteRoles: ['平民', '狼人'],
+    bio: '剛加入黎洛X點歌大廳的玩家。',
+  };
+}
 
 export const RECHARGE_PACKS: RechargePack[] = [
   {
