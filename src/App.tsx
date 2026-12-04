@@ -3,6 +3,7 @@ import { ambientSynth } from './audio/ambientSynth';
 import { DemoControlPanel } from './components/DemoControlPanel';
 import { JukeboxModal, type JukeboxTab } from './components/JukeboxModal';
 import { LobbyRoom } from './components/LobbyRoom';
+import { PlayerProfileModal } from './components/PlayerProfileModal';
 import { RechargeModal } from './components/RechargeModal';
 import { RequestConfirmModal } from './components/RequestConfirmModal';
 import {
@@ -16,9 +17,20 @@ import {
   ROOM_SEATS,
   SONG_COST,
   createInitialQueue,
+  getPlayerProfileBySeat,
   type MusicTrack,
+  type PlayerProfile,
   type QueueItem,
 } from './data/jukeboxData';
+import {
+  appendPlayedTrack,
+  createInitialPlayedHistory,
+  loadPlayedHistory,
+  pruneExpiredPlayedHistory,
+  savePlayedHistory,
+  shiftPlayedHistoryAge,
+  type PlayedTrackItem,
+} from './data/playedHistory';
 
 export default function App() {
   const initialData = useRef(createInitialQueue());
@@ -30,6 +42,10 @@ export default function App() {
   const [upcomingQueue, setUpcomingQueue] = useState<QueueItem[]>(
     initialData.current.upcomingQueue
   );
+  const [playedHistory, setPlayedHistory] = useState<PlayedTrackItem[]>(() =>
+    loadPlayedHistory()
+  );
+  const [nowTimestamp, setNowTimestamp] = useState<number>(() => Date.now());
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(28);
 
   // Audio controls
@@ -47,10 +63,15 @@ export default function App() {
     useState<MusicTrack | null>(null);
   const [successInfo, setSuccessInfo] = useState<RequestSuccessInfo | null>(null);
   const [highlightedQueueId, setHighlightedQueueId] = useState<string | null>(null);
+  const [selectedPlayerProfile, setSelectedPlayerProfile] =
+    useState<PlayerProfile | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const upcomingRef = useRef(upcomingQueue);
   upcomingRef.current = upcomingQueue;
+
+  const playedHistoryRef = useRef(playedHistory);
+  playedHistoryRef.current = playedHistory;
 
   const toastTimerRef = useRef<number | null>(null);
 
@@ -117,13 +138,37 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [currentTrack, speedMultiplier]);
 
+  // Persist played songs history to browser cache whenever it changes
+  useEffect(() => {
+    savePlayedHistory(playedHistory);
+  }, [playedHistory]);
+
+  // Periodically refresh current clock & auto-prune played songs older than 72 hours
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setNowTimestamp(now);
+      setPlayedHistory((prev) => {
+        const next = pruneExpiredPlayedHistory(prev, now);
+        return next.length === prev.length ? prev : next;
+      });
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   // Automatically advance to the next queued track once current track finishes
   useEffect(() => {
     if (!currentTrack) return;
     if (elapsedSeconds < currentTrack.track.duration) return;
 
+    const now = Date.now();
+    const finishedTrack = currentTrack;
     const nextQueue = upcomingRef.current;
+
     setElapsedSeconds(0);
+    setNowTimestamp(now);
+    setPlayedHistory((prev) => appendPlayedTrack(prev, finishedTrack, now));
+
     if (nextQueue.length > 0) {
       const [nextItem, ...rest] = nextQueue;
       setCurrentTrack(nextItem);
@@ -135,7 +180,7 @@ export default function App() {
     } else {
       setCurrentTrack(null);
       ambientSynth.stop();
-      showToast('當前點歌列表已全部播放完畢');
+      showToast('當前點歌列表已全部播放完畢，已自動收錄至已播歌曲');
     }
   }, [elapsedSeconds, currentTrack, showToast]);
 
@@ -175,6 +220,13 @@ export default function App() {
     setPendingTrackForRecharge(null);
     setIsRechargeOpen(true);
   }, []);
+
+  const handleSelectPlayer = useCallback(
+    (seatNumber: number, fallbackName: string) => {
+      setSelectedPlayerProfile(getPlayerProfileBySeat(seatNumber, fallbackName));
+    },
+    []
+  );
 
   // Step 1: Clicking "點歌" opens the confirmation dialog first
   const handleInitiateRequest = useCallback(
@@ -299,14 +351,37 @@ export default function App() {
     }
   }, [currentTrack, upcomingQueue.length, showToast]);
 
+  const handleAdvancePlayedAge = useCallback(
+    (hours: number) => {
+      const now = Date.now();
+      const prev = playedHistoryRef.current;
+      const next = shiftPlayedHistoryAge(prev, hours, now);
+      const removedCount = prev.length - next.length;
+      setNowTimestamp(now);
+      setPlayedHistory(next);
+      if (removedCount > 0) {
+        showToast(
+          `已模擬快進 ${hours} 小時，自動清除 ${removedCount} 首超過 72 小時的已播歌曲`
+        );
+      } else {
+        showToast(`已模擬快進 ${hours} 小時（尚無已播歌曲超過 72 小時）`);
+      }
+    },
+    [showToast]
+  );
+
   const handleResetDemo = useCallback(() => {
+    const now = Date.now();
     const fresh = createInitialQueue();
     setTokens(INITIAL_TOKENS);
     setCurrentTrack(fresh.currentTrack);
     setUpcomingQueue(fresh.upcomingQueue);
+    setPlayedHistory(createInitialPlayedHistory(now));
+    setNowTimestamp(now);
     setElapsedSeconds(28);
     setSpeedMultiplier(1);
     setHighlightedQueueId(null);
+    setSelectedPlayerProfile(null);
     setTrackPendingConfirm(null);
     setSuccessInfo(null);
     setPendingTrackForRecharge(null);
@@ -336,18 +411,36 @@ export default function App() {
         tokens={tokens}
         currentTrack={currentTrack}
         upcomingQueue={upcomingQueue}
+        playedHistory={playedHistory}
         elapsedSeconds={elapsedSeconds}
+        nowTimestamp={nowTimestamp}
         isMuted={isMuted}
         volume={volume}
         audioUnlocked={audioUnlocked}
         highlightedQueueId={highlightedQueueId}
-        suppressEscape={trackPendingConfirm !== null || isRechargeOpen || successInfo !== null}
+        suppressEscape={
+          trackPendingConfirm !== null ||
+          isRechargeOpen ||
+          successInfo !== null ||
+          selectedPlayerProfile !== null
+        }
         onClose={() => setIsJukeboxOpen(false)}
         onTabChange={setActiveTab}
         onRequestSong={handleInitiateRequest}
+        onSelectPlayer={handleSelectPlayer}
         onOpenRecharge={handleOpenRechargeManual}
         onToggleMute={handleToggleMute}
         onVolumeChange={handleVolumeChange}
+      />
+
+      {/* Player Character Profile Detail Modal */}
+      <PlayerProfileModal
+        profile={selectedPlayerProfile}
+        currentTrack={currentTrack}
+        upcomingQueue={upcomingQueue}
+        playedHistory={playedHistory}
+        nowTimestamp={nowTimestamp}
+        onClose={() => setSelectedPlayerProfile(null)}
       />
 
       {/* Song Request Confirmation Modal */}
@@ -392,9 +485,11 @@ export default function App() {
         tokens={tokens}
         speedMultiplier={speedMultiplier}
         hasCurrentTrack={currentTrack !== null}
+        playedCount={playedHistory.length}
         onSetTokens={setTokens}
         onSetSpeed={setSpeedMultiplier}
         onJumpNearTrackEnd={handleJumpNearTrackEnd}
+        onAdvancePlayedAge={handleAdvancePlayedAge}
         onSimulateOtherRequest={handleSimulateOtherRequest}
         onResetDemo={handleResetDemo}
       />

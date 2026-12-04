@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
+  Clock,
   Coins,
   FastForward,
   RotateCcw,
@@ -13,9 +14,11 @@ interface DemoControlPanelProps {
   tokens: number;
   speedMultiplier: number;
   hasCurrentTrack: boolean;
+  playedCount: number;
   onSetTokens: (amount: number) => void;
   onSetSpeed: (speed: number) => void;
   onJumpNearTrackEnd: () => void;
+  onAdvancePlayedAge: (hours: number) => void;
   onSimulateOtherRequest: () => void;
   onResetDemo: () => void;
 }
@@ -24,9 +27,11 @@ export function DemoControlPanel({
   tokens,
   speedMultiplier,
   hasCurrentTrack,
+  playedCount,
   onSetTokens,
   onSetSpeed,
   onJumpNearTrackEnd,
+  onAdvancePlayedAge,
   onSimulateOtherRequest,
   onResetDemo,
 }: DemoControlPanelProps) {
@@ -130,6 +135,30 @@ export function DemoControlPanel({
               >
                 跳至本首結尾（餘 3 秒自動換下一首）
               </button>
+            </div>
+
+            {/* 72h Played History Expiration Test */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-[11px] text-[#B8B2A6]">
+                <span className="flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-[#E5A94C]" />
+                  已播紀錄 72h 過期演示
+                </span>
+                <span className="font-numeric text-[#F3EFE6]">{playedCount} 首</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[24, 72].map((hours) => (
+                  <button
+                    key={hours}
+                    type="button"
+                    disabled={playedCount === 0}
+                    onClick={() => onAdvancePlayedAge(hours)}
+                    className="h-8 px-2 rounded-md bg-[#1B202C] hover:bg-[#242A3A] disabled:opacity-40 disabled:cursor-not-allowed text-[#D8D3C8] border border-[#D4B886]/18 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    快進 +{hours} 小時
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Room Simulation & Reset */}

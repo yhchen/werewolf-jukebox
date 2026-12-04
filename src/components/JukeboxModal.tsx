@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Clock,
   Coins,
   Disc3,
+  History,
   ListMusic,
   Lock,
   Music,
   Plus,
+  RotateCcw,
   Search,
   Volume2,
   VolumeX,
@@ -21,9 +24,15 @@ import {
   type MusicTrack,
   type QueueItem,
 } from '../data/jukeboxData';
+import {
+  formatPlayedAgo,
+  formatRemainingRetention,
+  type PlayedTrackItem,
+} from '../data/playedHistory';
+import { RequesterAvatar } from './RequesterAvatar';
 import { TrackSigil } from './TrackSigil';
 
-export type JukeboxTab = 'queue' | 'library';
+export type JukeboxTab = 'queue' | 'played' | 'library';
 
 interface JukeboxModalProps {
   isOpen: boolean;
@@ -31,7 +40,9 @@ interface JukeboxModalProps {
   tokens: number;
   currentTrack: QueueItem | null;
   upcomingQueue: QueueItem[];
+  playedHistory: PlayedTrackItem[];
   elapsedSeconds: number;
+  nowTimestamp: number;
   isMuted: boolean;
   volume: number;
   audioUnlocked: boolean;
@@ -40,6 +51,7 @@ interface JukeboxModalProps {
   onClose: () => void;
   onTabChange: (tab: JukeboxTab) => void;
   onRequestSong: (track: MusicTrack) => void;
+  onSelectPlayer: (seatNumber: number, fallbackName: string) => void;
   onOpenRecharge: () => void;
   onToggleMute: () => void;
   onVolumeChange: (vol: number) => void;
@@ -51,7 +63,9 @@ export function JukeboxModal({
   tokens,
   currentTrack,
   upcomingQueue,
+  playedHistory,
   elapsedSeconds,
+  nowTimestamp,
   isMuted,
   volume,
   audioUnlocked,
@@ -60,6 +74,7 @@ export function JukeboxModal({
   onClose,
   onTabChange,
   onRequestSong,
+  onSelectPlayer,
   onOpenRecharge,
   onToggleMute,
   onVolumeChange,
@@ -134,7 +149,7 @@ export function JukeboxModal({
             </h2>
           </div>
 
-          {/* Segmented View Switcher: 當前點歌 | 內置曲庫 */}
+          {/* Segmented View Switcher: 當前點歌 | 已播歌曲 | 選擇點歌 */}
           <div
             className="flex items-center gap-1 p-1 bg-[#0D0F14] border border-[#D4B886]/16 rounded-lg"
             role="tablist"
@@ -145,7 +160,7 @@ export function JukeboxModal({
               role="tab"
               aria-selected={activeTab === 'queue'}
               onClick={() => onTabChange('queue')}
-              className={`h-9 px-4 rounded-md text-sm font-medium flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#E5A94C] ${
+              className={`h-9 px-3.5 sm:px-4 rounded-md text-sm font-medium flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#E5A94C] ${
                 activeTab === 'queue'
                   ? 'bg-[#222736] text-[#F3EFE6]'
                   : 'text-[#B8B2A6] hover:text-[#F3EFE6]'
@@ -161,9 +176,27 @@ export function JukeboxModal({
             <button
               type="button"
               role="tab"
+              aria-selected={activeTab === 'played'}
+              onClick={() => onTabChange('played')}
+              className={`h-9 px-3.5 sm:px-4 rounded-md text-sm font-medium flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#E5A94C] ${
+                activeTab === 'played'
+                  ? 'bg-[#222736] text-[#F3EFE6]'
+                  : 'text-[#B8B2A6] hover:text-[#F3EFE6]'
+              }`}
+            >
+              <History className="w-4 h-4" />
+              <span>已播歌曲</span>
+              <span className="font-numeric text-xs text-[#E5A94C]">
+                {playedHistory.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeTab === 'library'}
               onClick={() => onTabChange('library')}
-              className={`h-9 px-4 rounded-md text-sm font-medium flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#E5A94C] ${
+              className={`h-9 px-3.5 sm:px-4 rounded-md text-sm font-medium flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#E5A94C] ${
                 activeTab === 'library'
                   ? 'bg-[#222736] text-[#F3EFE6]'
                   : 'text-[#B8B2A6] hover:text-[#F3EFE6]'
@@ -301,6 +334,23 @@ export function JukeboxModal({
                       </div>
                     </div>
 
+                    {/* Requester Avatar Row */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#D4B886]/12">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-[11px] text-[#8E897F] shrink-0">點歌人</span>
+                        <RequesterAvatar
+                          seatNumber={currentTrack.requesterSeat}
+                          requesterName={currentTrack.requesterName}
+                          size="md"
+                          showName
+                          onSelectPlayer={onSelectPlayer}
+                        />
+                      </div>
+                      <span className="text-[11px] font-numeric text-[#8E897F] shrink-0">
+                        點播時間 {currentTrack.requestedAt}
+                      </span>
+                    </div>
+
                     {/* Progress Bar */}
                     <div className="space-y-1.5">
                       <div className="h-2 w-full bg-[#0D0F14] rounded-full overflow-hidden border border-[#D4B886]/12">
@@ -400,8 +450,18 @@ export function JukeboxModal({
                           </div>
                         </div>
 
-                        <div className="font-numeric text-xs text-[#D8D3C8] shrink-0">
-                          {formatTime(item.track.duration)}
+                        <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+                          <RequesterAvatar
+                            seatNumber={item.requesterSeat}
+                            requesterName={item.requesterName}
+                            size="sm"
+                            showName
+                            onSelectPlayer={onSelectPlayer}
+                          />
+
+                          <div className="font-numeric text-xs text-[#D8D3C8] shrink-0">
+                            {formatTime(item.track.duration)}
+                          </div>
                         </div>
                       </div>
                     );
@@ -410,8 +470,120 @@ export function JukeboxModal({
               )}
             </section>
           </div>
+        ) : activeTab === 'played' ? (
+          /* TAB 2: PLAYED SONGS HISTORY (72h Browser Cache) */
+          <div className="flex-1 overflow-y-auto px-5 sm:px-7 py-5 space-y-5">
+            <section aria-label="已播歌曲清單">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div className="space-y-1">
+                  <div className="flex items-baseline gap-2.5">
+                    <h3 className="text-sm font-semibold text-[#D4B886] tracking-wide">
+                      已播歌曲清單
+                    </h3>
+                    <span className="text-xs text-[#B8B2A6] font-numeric">
+                      共 {playedHistory.length} 首（72 小時內）
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs text-[#8E897F]">
+                    <Clock className="w-3.5 h-3.5 text-[#E5A94C]" aria-hidden="true" />
+                    <span>紀錄緩存於瀏覽器，每首保留 72 小時後自動清除</span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onTabChange('library')}
+                  className="h-10 px-5 rounded-lg bg-[#E5A94C] hover:bg-[#F0C475] text-[#111318] text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#F0C475]"
+                >
+                  <Music className="w-4 h-4" />
+                  <span>選擇點歌</span>
+                </button>
+              </div>
+
+              {playedHistory.length === 0 ? (
+                <div className="bg-[#181C26] border border-[#D4B886]/15 rounded-xl py-14 px-6 text-center space-y-3">
+                  <History className="w-8 h-8 text-[#8E897F] mx-auto" aria-hidden="true" />
+                  <p className="text-sm text-[#F3EFE6]">
+                    目前沒有 72 小時內的已播歌曲紀錄
+                  </p>
+                  <p className="text-xs text-[#B8B2A6]">
+                    曲目播放完畢後會自動記錄於此，超過 72 小時將自動消失。
+                  </p>
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={() => onTabChange('library')}
+                      className="h-9 px-4 rounded-lg bg-[#262C3D] hover:bg-[#E5A94C] text-[#F3EFE6] hover:text-[#111318] border border-[#D4B886]/25 text-xs font-medium transition-colors cursor-pointer"
+                    >
+                      前往曲庫點歌
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-[#181C26] border border-[#D4B886]/18 rounded-xl divide-y divide-[#D4B886]/12 overflow-hidden">
+                  {playedHistory.map((item, idx) => (
+                    <div
+                      key={item.playedId}
+                      className="px-4 sm:px-5 py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 sm:gap-4 hover:bg-[#1E2331] transition-colors"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                        <div className="w-8 text-center shrink-0">
+                          <span className="font-numeric text-sm font-semibold text-[#8E897F]">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                        </div>
+
+                        <TrackSigil
+                          sigil={item.track.sigil}
+                          accentHex={item.track.accentHex}
+                          size="sm"
+                        />
+
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-medium text-[#F3EFE6] truncate">
+                            {item.track.title}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#B8B2A6]">
+                            <span className="truncate">{item.track.artist}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{formatPlayedAgo(item.playedAt, nowTimestamp)}播畢</span>
+                            <span className="font-numeric text-[11px] text-[#E5A94C]/90">
+                              （{formatRemainingRetention(item.playedAt, nowTimestamp)}）
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 sm:gap-4 shrink-0 ml-auto">
+                        <RequesterAvatar
+                          seatNumber={item.requesterSeat}
+                          requesterName={item.requesterName}
+                          size="sm"
+                          showName
+                          onSelectPlayer={onSelectPlayer}
+                        />
+
+                        <span className="font-numeric text-xs text-[#B8B2A6] hidden md:inline shrink-0">
+                          {formatTime(item.track.duration)}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => onRequestSong(item.track)}
+                          className="h-9 px-3.5 rounded-lg bg-[#262C3D] hover:bg-[#E5A94C] text-[#F3EFE6] hover:text-[#111318] border border-[#D4B886]/25 hover:border-[#E5A94C] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#E5A94C]"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>再點一次</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
         ) : (
-          /* TAB 2: BUILT-IN MUSIC LIBRARY */
+          /* TAB 3: BUILT-IN MUSIC LIBRARY */
           <div className="flex-1 flex flex-col min-h-0">
             {/* Filter & Search Toolbar */}
             <div className="px-5 sm:px-7 py-3.5 border-b border-[#D4B886]/14 flex flex-wrap items-center justify-between gap-3 bg-[#161A24]">
